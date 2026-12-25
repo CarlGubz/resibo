@@ -1,0 +1,11 @@
+# Settings for the "sam" command, so scripts/deploy.sh stays short.
+version = 1.0
+
+[default.build.parameters]
+template_file = "template.yaml"
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = false
+fail_on_empty_changeset = false

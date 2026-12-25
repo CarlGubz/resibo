@@ -1,0 +1,4 @@
+local-uploads
+src/local-uploads
+tests
+**/__pycache__

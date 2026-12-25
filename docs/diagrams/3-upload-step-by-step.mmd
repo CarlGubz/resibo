@@ -1,0 +1,27 @@
+sequenceDiagram
+  autonumber
+  actor You as Your browser
+  participant API as API Gateway +<br/>Lambda 1, api
+  participant S3 as S3 bucket
+  participant Read as Lambda 2<br/>read_receipt
+  participant AI as Textract
+  participant Q as SQS queue
+  participant Save as Lambda 3<br/>save_receipt
+  participant DB as PostgreSQL
+
+  You->>API: New: lunch.jpg
+  API->>API: Check sign-in
+  API->>DB: Add a receipt marked "reading"
+  API-->>You: Use this 5-minute link
+  You->>S3: Send the photo
+  Note over You,S3: The photo skips our API, so Lambda's 6 MB request limit does not matter.
+  S3->>Read: A new file arrived
+  Read->>AI: What does it say?
+  AI-->>Read: Shop, total, date
+  Read->>Q: Leave the result in the queue
+  Q->>Save: Please save this
+  Save->>DB: Mark it "ready"
+  loop Every 2 seconds
+    You->>API: Is it ready yet?
+    API-->>You: The latest list
+  end

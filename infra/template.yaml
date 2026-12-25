@@ -1,0 +1,410 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Resibo - snap a receipt, see where your money goes.
+
+# This file describes everything Resibo needs on AWS. AWS reads it and builds the lot.
+# The Azure counterpart is a Bicep file.
+
+Metadata:
+  cfn-lint:
+    config:
+      # "17" means "the newest 17.x". RDS accepts that, but the linter only knows exact versions.
+      ignore_checks: [W3691]
+
+Parameters:
+  Currency:
+    Type: String
+    Default: PHP
+    AllowedPattern: "[A-Z]{3}"
+    Description: Three-letter currency code shown in the app
+  TimeZone:
+    Type: String
+    Default: Asia/Manila
+    Description: Time zone for the nightly clean-up
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64] # cheaper per second than x86_64
+    CodeUri: ../backend/src
+    MemorySize: 512
+    Timeout: 15
+    LoggingConfig:
+      LogGroup: !Ref Logs
+      LogFormat: JSON
+    Environment:
+      Variables:
+        CURRENCY: !Ref Currency
+        # Written out by name. A !Ref here would make the bucket and the function wait for each other.
+        UPLOAD_BUCKET: !Sub "${AWS::StackName}-uploads-${AWS::AccountId}"
+        RESULTS_QUEUE_URL: !Ref ResultsQueue
+
+Resources:
+  # ---------------------------------------------------------------- Private network
+  # The database lives here. There is no internet gateway, so nothing outside can reach it, and
+  # nothing inside can reach out, except to S3 through the free gateway endpoint.
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.20.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.20.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+
+  PrivateRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+
+  PrivateRoutesA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PrivateSubnetA, RouteTableId: !Ref PrivateRoutes }
+
+  PrivateRoutesB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PrivateSubnetB, RouteTableId: !Ref PrivateRoutes }
+
+  StorageDoor:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Network
+      VpcEndpointType: Gateway
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      RouteTableIds: [!Ref PrivateRoutes]
+
+  FunctionFirewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Functions that use the database
+      VpcId: !Ref Network
+
+  DatabaseFirewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lets only our functions reach PostgreSQL
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - Description: PostgreSQL from our functions
+          IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref FunctionFirewall
+
+  # ---------------------------------------------------------------- Database
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets
+      SubnetIds: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    # Deleting the stack deletes the data. That suits a learning project. For real data, use Snapshot.
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: "17"
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: resibo
+      MasterUsername: resibo_admin
+      ManageMasterUserPassword: true # AWS invents the password and keeps it in Secrets Manager
+      EnableIAMDatabaseAuthentication: true
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      VPCSecurityGroups: [!Ref DatabaseFirewall]
+      PubliclyAccessible: false
+      BackupRetentionPeriod: 1
+
+  # ---------------------------------------------------------------- File storage and queues
+  UploadBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-uploads-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Sub "https://${Website.DomainName}"]
+            AllowedMethods: [POST]
+            AllowedHeaders: ["*"]
+
+  ResultsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 180 # six times the function timeout, as AWS recommends
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FailedQueue.Arn
+        maxReceiveCount: 5
+
+  # Anything that keeps failing lands here, so nothing is lost silently.
+  FailedQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 days
+
+  # ---------------------------------------------------------------- Sign-in
+  Users:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Ref AWS::StackName
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      # Only you can add people (scripts/add-user.sh), so strangers can't run up your bill.
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      Policies: { PasswordPolicy: { MinimumLength: 12 } }
+
+  SignInPage:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref Users
+      Domain: !Sub "${AWS::StackName}-${AWS::AccountId}"
+
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Users
+      GenerateSecret: false # a browser can't keep a secret; it uses PKCE instead
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub "https://${Website.DomainName}/"]
+      LogoutURLs: [!Sub "https://${Website.DomainName}/"]
+      PreventUserExistenceErrors: ENABLED
+
+  # ---------------------------------------------------------------- API front door
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Auth:
+        DefaultAuthorizer: SignedIn
+        Authorizers:
+          SignedIn:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${Users}"
+              audience: [!Ref WebClient]
+      CorsConfiguration:
+        AllowOrigins: [!Sub "https://${Website.DomainName}"]
+        AllowMethods: [GET, POST, PATCH, DELETE]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 3600
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 40
+
+  # ---------------------------------------------------------------- The six Lambda functions
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/resibo/${AWS::StackName}"
+      RetentionInDays: 14
+
+  # 1. A web request -> FastAPI. (Azure: HTTP trigger)
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: resibo.functions.api.handler
+      MemorySize: 1024 # more memory also means more CPU, which shortens cold starts
+      VpcConfig: &private_network
+        SubnetIds: [!Ref PrivateSubnetA, !Ref PrivateSubnetB]
+        SecurityGroupIds: [!Ref FunctionFirewall]
+      Environment: &database_settings
+        Variables:
+          DB_HOST: !GetAtt Database.Endpoint.Address
+          DB_PORT: !GetAtt Database.Endpoint.Port
+      Policies:
+        - Statement: &database_login
+            Effect: Allow
+            Action: rds-db:connect
+            Resource: !Sub "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Database.DbiResourceId}/resibo_app"
+        # Signed links carry this function's own rights, so it needs the rights it hands out.
+        - Statement:
+            Effect: Allow
+            Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-uploads-${AWS::AccountId}/receipts/*"
+      Events:
+        # Listed by method, not ANY, so that API Gateway can answer the browser's CORS checks itself.
+        Get: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: GET, Path: "/api/{proxy+}" } }
+        Post: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: POST, Path: "/api/{proxy+}" } }
+        Patch: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: PATCH, Path: "/api/{proxy+}" } }
+        Delete: { Type: HttpApi, Properties: { ApiId: !Ref Api, Method: DELETE, Path: "/api/{proxy+}" } }
+        Health:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: /api/health, Auth: { Authorizer: NONE } }
+
+  # 2. A new file in S3 -> read the text. (Azure: Blob trigger)
+  ReadReceiptFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: resibo.functions.read_receipt.handler
+      Timeout: 60
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: textract:AnalyzeExpense
+              Resource: "*" # Textract has no resources to narrow this down to
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub "arn:${AWS::Partition}:s3:::${AWS::StackName}-uploads-${AWS::AccountId}/receipts/*"
+        - SQSSendMessagePolicy: { QueueName: !GetAtt ResultsQueue.QueueName }
+      EventInvokeConfig:
+        MaximumRetryAttempts: 2
+        DestinationConfig:
+          OnFailure: { Type: SQS, Destination: !GetAtt FailedQueue.Arn }
+      Events:
+        NewFile:
+          Type: S3
+          Properties:
+            Bucket: !Ref UploadBucket
+            Events: s3:ObjectCreated:*
+            Filter: { S3Key: { Rules: [{ Name: prefix, Value: receipts/ }] } }
+
+  # 3. A message in the queue -> save it. (Azure: Queue trigger)
+  SaveReceiptFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: resibo.functions.save_receipt.handler
+      Timeout: 30
+      VpcConfig: *private_network
+      Environment: *database_settings
+      Policies:
+        - Statement: *database_login
+      Events:
+        Results:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ResultsQueue.Arn
+            BatchSize: 10
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            ScalingConfig: { MaximumConcurrency: 2 } # protects the small database from a rush
+
+  # 4. Every night at 2:00 -> tidy up. (Azure: Timer trigger)
+  CleanUpFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: resibo.functions.clean_up.handler
+      Timeout: 60
+      VpcConfig: *private_network
+      Environment: *database_settings
+      Policies:
+        - Statement: *database_login
+      Events:
+        EveryNight:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: cron(0 2 * * ? *)
+            ScheduleExpressionTimezone: !Ref TimeZone
+
+  # 5 and 6. Deployment helpers: create and update the database tables.
+  MigrateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: resibo.functions.migrate.handler
+      Timeout: 120
+      VpcConfig: *private_network
+      Environment: *database_settings
+
+  StartMigrationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: resibo.functions.start_migration.handler
+      Timeout: 150
+      Environment:
+        Variables:
+          DB_SECRET_ARN: !GetAtt Database.MasterUserSecret.SecretArn
+          MIGRATE_FUNCTION: !Ref MigrateFunction
+      Policies:
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !GetAtt Database.MasterUserSecret.SecretArn
+        - LambdaInvokePolicy: { FunctionName: !Ref MigrateFunction }
+
+  # ---------------------------------------------------------------- Website
+  WebsiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-website-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  WebsiteAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-website"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  Website:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Ref AWS::StackName
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        Origins:
+          - Id: website
+            DomainName: !GetAtt WebsiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebsiteAccess.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+        DefaultCacheBehavior:
+          TargetOriginId: website
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # AWS managed: CachingOptimized
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # AWS managed: SecurityHeadersPolicy
+
+  WebsiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebsiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${WebsiteBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Website}"
+
+Outputs:
+  WebsiteUrl: { Value: !Sub "https://${Website.DomainName}" }
+  ApiUrl: { Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com" }
+  WebsiteBucketName: { Value: !Ref WebsiteBucket }
+  UploadBucketName: { Value: !Ref UploadBucket }
+  DistributionId: { Value: !Ref Website }
+  UserPoolId: { Value: !Ref Users }
+  WebClientId: { Value: !Ref WebClient }
+  SignInUrl: { Value: !Sub "https://${SignInPage}.auth.${AWS::Region}.amazoncognito.com" }
+  StartMigrationFunctionName: { Value: !Ref StartMigrationFunction }
+  LogGroupName: { Value: !Ref Logs }
+  FailedQueueUrl: { Value: !Ref FailedQueue }

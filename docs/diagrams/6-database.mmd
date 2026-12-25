@@ -1,0 +1,21 @@
+erDiagram
+  receipts ||--o{ receipt_events : "has a timeline of"
+  receipts {
+    uuid id PK
+    text user_id "who owns it, from Cognito"
+    text filename "the name on your device"
+    text storage_key "where the photo is in S3"
+    text status "reading, ready or failed"
+    text failure_reason "only when failed"
+    text vendor "the shop"
+    numeric total "exact to the cent"
+    date purchased_on "printed on the receipt"
+    text category "groceries, dining and so on"
+    timestamp created_at
+  }
+  receipt_events {
+    int id PK
+    uuid receipt_id FK
+    text function "which Lambda function"
+    timestamp at "when it ran"
+  }

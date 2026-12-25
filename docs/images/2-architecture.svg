@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" width="1500" height="900" role="img" aria-label="Architecture: the browser talks to CloudFront, Cognito, API Gateway and S3. Six Lambda functions do the work. Four of them and the PostgreSQL database are inside a private network." font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1d2a5e">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2a5e"/></marker></defs>
+<rect width="1500" height="900" fill="#ffffff"/>
+<rect x="250" y="20" width="1230" height="860" rx="6" fill="#eef2f8" stroke="#56608a"/>
+<text x="270" y="50" font-weight="bold" font-size="17">AWS</text>
+<rect x="555" y="70" width="905" height="400" rx="6" fill="#dfe5ee" stroke="#1d2a5e" stroke-width="3"/>
+<text x="575" y="100" font-weight="bold" font-size="17">Private network (VPC): no way in from the internet</text>
+<rect x="20" y="90" width="170" height="590" rx="4" fill="#1d2a5e" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="105.0" y="379.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#ffffff">You</text>
+<text x="105.0" y="399.5" text-anchor="middle" fill="#ffffff">in a web browser</text>
+<rect x="280" y="90" width="200" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="380.0" y="129.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">CloudFront + S3</text>
+<text x="380.0" y="149.5" text-anchor="middle" fill="#1d2a5e">the website files</text>
+<rect x="280" y="210" width="200" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="380.0" y="249.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Cognito</text>
+<text x="380.0" y="269.5" text-anchor="middle" fill="#1d2a5e">the sign-in page</text>
+<rect x="280" y="350" width="200" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="380.0" y="389.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">API Gateway</text>
+<text x="380.0" y="409.5" text-anchor="middle" fill="#1d2a5e">checks who you are</text>
+<rect x="280" y="590" width="200" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="380.0" y="629.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">S3 bucket</text>
+<text x="380.0" y="649.5" text-anchor="middle" fill="#1d2a5e">receipt photos</text>
+<rect x="580" y="120" width="855" height="80" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="1007.5" y="154.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">RDS PostgreSQL</text>
+<text x="1007.5" y="174.5" text-anchor="middle" fill="#1d2a5e">the database</text>
+<rect x="580" y="350" width="195" height="90" rx="4" fill="#fbeb9e" stroke="#c9b24a" stroke-width="1.5"/>
+<text x="677.5" y="389.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Lambda 1: api</text>
+<text x="677.5" y="409.5" text-anchor="middle" fill="#1d2a5e">FastAPI</text>
+<rect x="800" y="350" width="195" height="90" rx="4" fill="#fbeb9e" stroke="#c9b24a" stroke-width="1.5"/>
+<text x="897.5" y="389.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Lambda 3: save_receipt</text>
+<text x="897.5" y="409.5" text-anchor="middle" fill="#1d2a5e">files the result</text>
+<rect x="1020" y="350" width="195" height="90" rx="4" fill="#fbeb9e" stroke="#c9b24a" stroke-width="1.5"/>
+<text x="1117.5" y="389.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Lambda 4: clean_up</text>
+<text x="1117.5" y="409.5" text-anchor="middle" fill="#1d2a5e">tidies up</text>
+<rect x="1240" y="350" width="195" height="90" rx="4" fill="#fbeb9e" stroke="#c9b24a" stroke-width="1.5"/>
+<text x="1337.5" y="389.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Lambda 5: migrate</text>
+<text x="1337.5" y="409.5" text-anchor="middle" fill="#1d2a5e">updates the tables</text>
+<rect x="580" y="590" width="195" height="90" rx="4" fill="#fbeb9e" stroke="#c9b24a" stroke-width="1.5"/>
+<text x="677.5" y="629.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Lambda 2: read_receipt</text>
+<text x="677.5" y="649.5" text-anchor="middle" fill="#1d2a5e">reads the photo</text>
+<rect x="800" y="590" width="195" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="897.5" y="629.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">SQS queue</text>
+<text x="897.5" y="649.5" text-anchor="middle" fill="#1d2a5e">results to be saved</text>
+<rect x="1020" y="590" width="195" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="1117.5" y="629.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">EventBridge Scheduler</text>
+<text x="1117.5" y="649.5" text-anchor="middle" fill="#1d2a5e">a clock</text>
+<rect x="1240" y="590" width="195" height="90" rx="4" fill="#fbeb9e" stroke="#c9b24a" stroke-width="1.5"/>
+<text x="1337.5" y="629.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Lambda 6:</text>
+<text x="1337.5" y="649.5" text-anchor="middle" fill="#1d2a5e">start_migration</text>
+<rect x="580" y="770" width="195" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="677.5" y="809.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Textract</text>
+<text x="677.5" y="829.5" text-anchor="middle" fill="#1d2a5e">finds text in photos</text>
+<rect x="800" y="770" width="195" height="90" rx="4" fill="#f9d0d6" stroke="#b71c1c" stroke-width="1.5"/>
+<text x="897.5" y="809.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Failed queue</text>
+<text x="897.5" y="829.5" text-anchor="middle" fill="#1d2a5e">whatever kept failing</text>
+<rect x="1240" y="770" width="195" height="90" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="1337.5" y="809.5" text-anchor="middle" font-weight="bold" font-size="16" fill="#1d2a5e">Secrets Manager</text>
+<text x="1337.5" y="829.5" text-anchor="middle" fill="#1d2a5e">database admin password</text>
+<path d="M190 135H278" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M190 255H278" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M190 395H278" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M190 635H278" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M480 395H578" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<text x="486" y="385" text-anchor="start" font-size="14" fill="#56608a">request</text>
+<path d="M480 635H578" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<text x="490" y="625" text-anchor="start" font-size="14" fill="#56608a">new file</text>
+<path d="M775 635H798" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M677.5 350V202" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M897.5 350V202" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1117.5 350V202" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M1337.5 350V202" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M897.5 590V442" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<text x="905.5" y="535" text-anchor="start" font-size="14" fill="#56608a">message</text>
+<path d="M1117.5 590V442" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<text x="1125.5" y="535" text-anchor="start" font-size="14" fill="#56608a">every night at 2:00</text>
+<path d="M1337.5 590V442" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<text x="1345.5" y="535" text-anchor="start" font-size="14" fill="#56608a">on each deployment</text>
+<path d="M677.5 682V768" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M897.5 680V768" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<text x="905.5" y="730" text-anchor="start" font-size="14" fill="#56608a">after 5 tries</text>
+<path d="M755 680V725H830V768" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)" stroke-dasharray="6 5"/>
+<path d="M1337.5 680V768" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<text x="1345.5" y="730" text-anchor="start" font-size="14" fill="#56608a">fetches</text>
+<text x="740" y="743" text-anchor="start" font-size="14" fill="#56608a">after 3 tries</text>
+<rect x="1020" y="790" width="22" height="16" fill="#fbeb9e" stroke="#c9b24a"/>
+<text x="1050" y="803" text-anchor="start" font-size="14" fill="#56608a">our code</text>
+<rect x="1020" y="820" width="22" height="16" fill="#ffffff" stroke="#1d2a5e"/>
+<text x="1050" y="833" text-anchor="start" font-size="14" fill="#56608a">a ready-made service</text>
+</svg>

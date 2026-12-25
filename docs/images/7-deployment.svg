@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" width="1000" height="340" role="img" aria-label="The steps scripts/deploy.sh runs" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1d2a5e">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d2a5e"/></marker></defs>
+<rect width="1000" height="340" fill="#ffffff"/>
+<rect x="20" y="20" width="280" height="110" rx="4" fill="#1d2a5e" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="160.0" y="69.5" text-anchor="middle" font-weight="bold" font-size="18" fill="#ffffff">You run scripts/deploy.sh</text>
+<text x="160.0" y="89.5" text-anchor="middle" fill="#ffffff">one command does the rest</text>
+<path d="M300 75.0H358" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="360" y="20" width="280" height="110" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="500.0" y="69.5" text-anchor="middle" font-weight="bold" font-size="18" fill="#1d2a5e">1. Fetch</text>
+<text x="500.0" y="89.5" text-anchor="middle" fill="#1d2a5e">Amazon&#x27;s database certificates</text>
+<path d="M640 75.0H698" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="700" y="20" width="280" height="110" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="840.0" y="60.0" text-anchor="middle" font-weight="bold" font-size="18" fill="#1d2a5e">2. Build and create</text>
+<text x="840.0" y="80.0" text-anchor="middle" fill="#1d2a5e">SAM packs the Python code and AWS</text>
+<text x="840.0" y="99.0" text-anchor="middle" fill="#1d2a5e">builds what template.yaml describes</text>
+<rect x="20" y="210" width="280" height="110" rx="4" fill="#fbeb9e" stroke="#c9b24a" stroke-width="1.5"/>
+<text x="160.0" y="250.0" text-anchor="middle" font-weight="bold" font-size="18" fill="#1d2a5e">3. Tables</text>
+<text x="160.0" y="270.0" text-anchor="middle" fill="#1d2a5e">start_migration runs migrate, which</text>
+<text x="160.0" y="289.0" text-anchor="middle" fill="#1d2a5e">creates or updates the tables</text>
+<path d="M300 265.0H358" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="360" y="210" width="280" height="110" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="500.0" y="250.0" text-anchor="middle" font-weight="bold" font-size="18" fill="#1d2a5e">4. Website</text>
+<text x="500.0" y="270.0" text-anchor="middle" fill="#1d2a5e">Vite turns React and TypeScript</text>
+<text x="500.0" y="289.0" text-anchor="middle" fill="#1d2a5e">into plain web files</text>
+<path d="M640 265.0H698" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="700" y="210" width="280" height="110" rx="4" fill="#ffffff" stroke="#1d2a5e" stroke-width="1.5"/>
+<text x="840.0" y="250.0" text-anchor="middle" font-weight="bold" font-size="18" fill="#1d2a5e">5. Upload</text>
+<text x="840.0" y="270.0" text-anchor="middle" fill="#1d2a5e">the files go to S3, CloudFront serves</text>
+<text x="840.0" y="289.0" text-anchor="middle" fill="#1d2a5e">them, and you get your web address</text>
+<path d="M840.0 130V170H160.0V208" fill="none" stroke="#1d2a5e" stroke-width="2" marker-end="url(#a)"/>
+</svg>

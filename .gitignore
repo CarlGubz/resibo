@@ -1,0 +1,12 @@
+.env
+.venv/
+node_modules/
+frontend/dist/
+.aws-sam/
+backend/src/certs/*.pem
+backend/src/local-uploads/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
+.DS_Store

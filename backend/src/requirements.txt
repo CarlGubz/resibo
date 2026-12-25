@@ -1,0 +1,7 @@
+# Installed into the Lambda package by "sam build".
+# boto3 is not listed because the Lambda Python runtime already includes it.
+alembic>=1.13,<2
+fastapi>=0.115,<1
+mangum>=0.19,<1
+psycopg[binary]>=3.2,<4
+sqlalchemy>=2.0,<3

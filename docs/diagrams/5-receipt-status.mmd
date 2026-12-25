@@ -1,0 +1,8 @@
+stateDiagram-v2
+  direction LR
+  [*] --> reading: You add a receipt
+  reading --> ready: save_receipt fills in the details
+  reading --> failed: The photo can't be read
+  reading --> failed: clean_up finds it stuck for over an hour
+  reading --> ready: You type the details in
+  failed --> ready: You type the details in, or a late result arrives

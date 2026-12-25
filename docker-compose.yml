@@ -1,0 +1,32 @@
+# Practice mode: the whole app on your own computer, with no AWS account.
+# Start it with "docker compose up --build", then open http://localhost:5173
+services:
+  database:
+    image: postgres:17
+    environment: { POSTGRES_USER: resibo, POSTGRES_PASSWORD: resibo, POSTGRES_DB: resibo }
+    # If 5432 is taken on your computer, put DATABASE_PORT=5434 in a file named .env
+    ports: ["127.0.0.1:${DATABASE_PORT:-5432}:5432"]
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resibo -d resibo"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: backend
+    environment:
+      RESIBO_ENV: local
+      LOCAL_DATABASE_URL: postgresql+psycopg://resibo:resibo@database:5432/resibo
+      LOCAL_FILES_DIR: /files
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["files:/files"]
+    depends_on: { database: { condition: service_healthy } }
+
+  website:
+    build: frontend
+    ports: ["127.0.0.1:5173:5173"]
+    depends_on: [api]
+
+volumes:
+  database:
+  files:
